@@ -43,15 +43,13 @@ class RemoteService : Service() {
         const val ACTION_SHIELD_OFF = "shield_off"
         const val ACTION_KICK = "kick"
         const val PORT = 8080
-        const val CAP_W = 720
         @Volatile var running = false
     }
 
     var screenW = 0
     var screenH = 0
-    @Volatile var outW = 540
-    @Volatile var jpegQ = 60
-    @Volatile var minGap = 100L
+    @Volatile var jpegQ = 55
+    @Volatile var minGap = 83L
     lateinit var shield: TouchShield
 
     private val main = Handler(Looper.getMainLooper())
@@ -80,10 +78,15 @@ class RemoteService : Service() {
 
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("rs", "Remote Shield", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(
+            NotificationChannel("rs2", "Remote Shield status", NotificationManager.IMPORTANCE_LOW)
+                .apply { lockscreenVisibility = Notification.VISIBILITY_PUBLIC }
+        )
         nm.createNotificationChannel(NotificationChannel("al", "Alerts", NotificationManager.IMPORTANCE_DEFAULT))
         ServiceCompat.startForeground(this, 1, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
 
         shield = TouchShield(this)
+        shield.onUserExit = { shieldWanted = false }
         val mpm = getSystemService(MediaProjectionManager::class.java)
         projection = mpm.getMediaProjection(code, data)
         projCallback = object : MediaProjection.Callback() {
@@ -99,13 +102,43 @@ class RemoteService : Service() {
         val tk = Prefs.get(this, "tg_token")
         val ch = Prefs.get(this, "tg_chat")
         if (tk.isNotBlank() && ch.isNotBlank()) tg = TgBot(this, tk, ch).also { it.start() }
+        label = AddressLabel(this)
         running = true
+        main.post(tick)
         return START_NOT_STICKY
     }
 
     // ---- helpers used by the web server / bot ----
-    fun setShield(on: Boolean) { main.post { if (on) shield.enable() else shield.disable() } }
-    fun kickAll() { server?.kickAll() }
+    // Shield is only really active while a browser is connected.
+    @Volatile var lastSeen = 0L
+    @Volatile var shieldWanted = false
+    @Volatile var browserConnected = false
+    private var label: AddressLabel? = null
+    private var notifKey = ""
+    private val tick = object : Runnable {
+        override fun run() { evaluate(); main.postDelayed(this, 1000) }
+    }
+
+    /** Called by the web server on every authenticated request. */
+    fun seen() { lastSeen = SystemClock.uptimeMillis() }
+
+    private fun evaluate() {
+        browserConnected = lastSeen != 0L && SystemClock.uptimeMillis() - lastSeen < 8000
+        val wantActive = shieldWanted && browserConnected
+        if (wantActive && !shield.active) shield.enable()
+        else if (!wantActive && shield.active) shield.disable()
+        val ip = Net.localIp()
+        val addr = if (ip == "?") "No network" else "http://$ip:$PORT"
+        if (browserConnected) label?.hide() else label?.show("Remote Shield\n$addr")
+        val key = "$browserConnected|$addr|$shieldWanted"
+        if (key != notifKey) {
+            notifKey = key
+            getSystemService(NotificationManager::class.java).notify(1, buildNotification())
+        }
+    }
+
+    fun setShield(on: Boolean) { shieldWanted = on; main.post { evaluate() } }
+    fun kickAll() { server?.kickAll(); lastSeen = 0L; main.post { evaluate() } }
 
     fun setClip(s: String) {
         main.post {
@@ -175,15 +208,23 @@ class RemoteService : Service() {
             this, 2, Intent(this, RemoteService::class.java).setAction(ACTION_KICK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
+        val ip = Net.localIp()
+        val addr = if (ip == "?") "No network" else "http://$ip:$PORT"
         @Suppress("DEPRECATION")
-        return Notification.Builder(this, "rs")
+        return Notification.Builder(this, "rs2")
             .setSmallIcon(android.R.drawable.ic_menu_view)
-            .setContentTitle("Remote Shield running")
-            .setContentText("Port $PORT")
+            .setContentTitle(if (browserConnected) "Remote Shield - browser connected" else "Remote Shield - ready")
+            .setContentText("Connect: $addr")
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setOnlyAlertOnce(true)
             .addAction(android.R.drawable.ic_lock_lock, "Shield OFF", off)
             .addAction(android.R.drawable.ic_delete, "Disconnect all", kick)
             .build()
     }
+
+    private var dpi = 0
+    private var capW = 0
+    private var reuse: Bitmap? = null
 
     private fun startCapture() {
         val wm = getSystemService(WindowManager::class.java)
@@ -192,40 +233,74 @@ class RemoteService : Service() {
         wm.defaultDisplay.getRealMetrics(dm)
         screenW = dm.widthPixels
         screenH = dm.heightPixels
-        val w = CAP_W
+        dpi = dm.densityDpi
+        thread = HandlerThread("cap", android.os.Process.THREAD_PRIORITY_DISPLAY).also { it.start() }
+        buildReader(576)
+    }
+
+    /** Called from the browser quality controls. */
+    @Synchronized
+    fun setQuality(w: Int, q: Int, fps: Int) {
+        jpegQ = q.coerceIn(20, 95)
+        minGap = 1000L / fps.coerceIn(2, 30)
+        val nw = (w.coerceIn(240, 720) / 16) * 16
+        if (nw != capW && vd != null) buildReader(nw)
+    }
+
+    private fun buildReader(w: Int) {
         val h = (screenH * w.toFloat() / screenW).toInt()
-        thread = HandlerThread("cap").also { it.start() }
-        reader = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2)
-        vd = projection!!.createVirtualDisplay(
-            "rs", w, h, dm.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-            reader!!.surface, null, null
-        )
-        reader!!.setOnImageAvailableListener({ r ->
-            val img = r.acquireLatestImage() ?: return@setOnImageAvailableListener
+        val old = reader
+        val r = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2)
+        r.setOnImageAvailableListener(frameListener(w, h), Handler(thread!!.looper))
+        if (vd == null) {
+            vd = projection!!.createVirtualDisplay(
+                "rs", w, h, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, r.surface, null, null
+            )
+        } else {
+            vd!!.resize(w, h, dpi)
+            vd!!.surface = r.surface
+        }
+        reader = r
+        capW = w
+        old?.close()
+    }
+
+    private fun frameListener(w: Int, h: Int) = ImageReader.OnImageAvailableListener { r ->
+        try {
+            val img = r.acquireLatestImage() ?: return@OnImageAvailableListener
             try {
                 val now = SystemClock.uptimeMillis()
-                if (now - lastFrame < minGap) return@setOnImageAvailableListener
+                if (now - lastFrame < minGap) return@OnImageAvailableListener
                 lastFrame = now
                 val pl = img.planes[0]
-                val bmp = Bitmap.createBitmap(pl.rowStride / pl.pixelStride, h, Bitmap.Config.ARGB_8888)
+                val bw = pl.rowStride / pl.pixelStride
+                var bmp = reuse
+                if (bmp == null || bmp.width != bw || bmp.height != h) {
+                    bmp?.recycle()
+                    bmp = Bitmap.createBitmap(bw, h, Bitmap.Config.ARGB_8888)
+                    reuse = bmp
+                }
                 bmp.copyPixelsFromBuffer(pl.buffer)
-                val crop = Bitmap.createBitmap(bmp, 0, 0, w, h)
-                val ow = outW
-                val sc = if (ow != w) Bitmap.createScaledBitmap(crop, ow, (h * ow / w.toFloat()).toInt(), true) else crop
-                val out = ByteArrayOutputStream()
-                sc.compress(Bitmap.CompressFormat.JPEG, jpegQ, out)
+                val out = ByteArrayOutputStream(32 * 1024)
+                if (bw == w) {
+                    bmp.compress(Bitmap.CompressFormat.JPEG, jpegQ, out)
+                } else {
+                    val crop = Bitmap.createBitmap(bmp, 0, 0, w, h)
+                    crop.compress(Bitmap.CompressFormat.JPEG, jpegQ, out)
+                    crop.recycle()
+                }
                 FrameHub.publish(out.toByteArray())
-                if (sc !== crop) sc.recycle()
-                if (crop !== bmp) crop.recycle()
-                bmp.recycle()
             } finally {
                 img.close()
             }
-        }, Handler(thread!!.looper))
+        } catch (_: Exception) {
+        }
     }
 
     override fun onDestroy() {
         running = false
+        main.removeCallbacks(tick)
+        label?.hide()
         tg?.stop()
         if (::shield.isInitialized) shield.disable()
         server?.stop()

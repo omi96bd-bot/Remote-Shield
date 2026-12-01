@@ -2,106 +2,211 @@
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Remote Shield</title>
 <style>
-body{margin:0;background:#111;color:#eee;font-family:sans-serif}
-input,button,select{font-size:15px;padding:7px 11px;margin:3px;border-radius:8px;border:0}
-button{background:#3b82f6;color:#fff;cursor:pointer}
-button.g{background:#16a34a}button.r{background:#dc2626}button.d{background:#555}
-#login{margin-top:20vh;text-align:center}
-#app{display:none;flex-wrap:wrap;justify-content:center;gap:10px;padding:8px}
-#left{flex:0 1 auto;text-align:center}
-#scr{max-height:88vh;max-width:100%;touch-action:none;user-select:none;background:#000;cursor:pointer}
-#panel{flex:1 1 320px;max-width:440px;font-size:14px}
-.box{background:#1c1c1c;border-radius:10px;padding:8px;margin-bottom:8px}
-.box h4{margin:0 0 4px;font-size:13px;opacity:.7}
-#st{font-size:13px;opacity:.8}
-.n{border-bottom:1px solid #333;padding:4px 0;font-size:13px}.n b{color:#93c5fd}
-.otp{background:#f59e0b;color:#000;padding:1px 8px;border-radius:6px;margin-left:4px;cursor:pointer;font-weight:bold}
-#nl{max-height:240px;overflow:auto}
+:root{--bg:#0f1115;--card:#181b22;--line:#262a33;--txt:#e8eaf0;--mut:#8b93a3;--pri:#3b82f6;--ok:#16a34a;--bad:#dc2626;--warn:#f59e0b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,Segoe UI,Roboto,sans-serif;font-size:14px}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--pri);color:#fff;border:0;border-radius:8px;padding:8px 12px;cursor:pointer}
+button:hover{filter:brightness(1.1)}button.d{background:#2b303b}button.g{background:var(--ok)}button.r{background:var(--bad)}
+input[type=text],input[type=password],select{background:#0f1115;border:1px solid var(--line);border-radius:8px;padding:8px 10px;outline:none}
+input:focus,select:focus{border-color:var(--pri)}
+#login{max-width:320px;margin:22vh auto;text-align:center;background:var(--card);padding:24px;border-radius:14px;border:1px solid var(--line)}
+#login input{width:100%;margin:10px 0;text-align:center;font-size:20px;letter-spacing:6px}
+#login button{width:100%}
+#msg{color:#f87171;margin-top:8px;min-height:18px}
+#app{display:none;height:100vh;flex-direction:column}
+header{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:16px;margin:0 8px 0 0}
+.chip{background:#0f1115;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--mut);white-space:nowrap}
+.chip b{color:var(--txt)}.on{color:#4ade80!important}.off{color:#f87171!important}
+.sp{flex:1}
+main{flex:1;display:flex;gap:12px;padding:12px;min-height:0}
+#stage{flex:1;display:flex;align-items:center;justify-content:center;min-width:0}
+#frame{background:#000;border:6px solid #2b303b;border-radius:26px;padding:0;line-height:0;overflow:hidden;max-height:100%;box-shadow:0 8px 30px #0008}
+#scr{max-height:calc(100vh - 130px);max-width:100%;touch-action:none;user-select:none;cursor:pointer}
+#side{width:380px;max-width:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;min-height:0}
+#tabs{display:flex;border-bottom:1px solid var(--line)}
+#tabs button{flex:1;background:none;color:var(--mut);border-radius:0;padding:11px 4px;border-bottom:2px solid transparent;position:relative}
+#tabs button.act{color:var(--txt);border-bottom-color:var(--pri)}
+.badge{background:var(--warn);color:#000;border-radius:999px;font-size:10px;padding:1px 6px;margin-left:4px;font-weight:700}
+.pane{display:none;padding:12px;overflow:auto;flex:1;min-height:0}.pane.act{display:block}
+h4{margin:14px 0 6px;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.5px}h4:first-child{margin-top:0}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.row{display:flex;gap:6px;margin-bottom:6px}.row>input{flex:1;min-width:0}
+#appsearch{width:100%;font-size:15px;padding:10px 12px}
+#applist{margin-top:8px;max-height:calc(100vh - 290px);overflow:auto}
+.app{display:flex;align-items:center;gap:10px;padding:8px 6px;border-radius:8px;cursor:pointer}
+.app:hover,.app.sel{background:#232833}
+.app i{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:700;color:#fff;flex:none}
+.app small{color:var(--mut);display:block;font-size:11px}
+.n{border-bottom:1px solid var(--line);padding:7px 0;font-size:13px}.n b{color:#93c5fd;display:block}
+.otp{background:var(--warn);color:#000;padding:1px 9px;border-radius:6px;margin:4px 4px 0 0;display:inline-block;cursor:pointer;font-weight:700}
+#drop{border:2px dashed var(--line);border-radius:12px;padding:28px 10px;text-align:center;color:var(--mut);cursor:pointer}
+#drop.hot{border-color:var(--pri);color:var(--txt)}
+.mut{color:var(--mut);font-size:12px}
+label.sl{display:flex;align-items:center;gap:8px;margin:6px 0}label.sl input[type=range]{flex:1}
+@media(max-width:900px){main{flex-direction:column;overflow:auto}#side{width:100%}#scr{max-height:70vh}#applist{max-height:50vh}}
 </style></head><body>
-<div id="login"><h2>Remote Shield</h2>
-<input id="pin" type="password" inputmode="numeric" placeholder="PIN">
-<button onclick="login($('pin').value)">Connect</button><div id="msg" style="color:#f87171"></div></div>
+
+<div id="login"><h2 style="margin:0 0 4px">Remote Shield</h2><div class="mut">Enter the PIN shown on your phone</div>
+<input id="pin" type="password" inputmode="numeric" placeholder="······" onkeydown="if(event.key=='Enter')login(this.value)">
+<button onclick="login($('pin').value)">Connect</button><div id="msg"></div></div>
 
 <div id="app">
- <div id="left"><canvas id="scr"></canvas></div>
- <div id="panel">
-  <div class="box"><h4>Navigate</h4>
-   <button onclick="k('back')">Back</button><button onclick="k('home')">Home</button><button onclick="k('recents')">Recents</button><button onclick="k('notifications')">Notif</button>
-   <button class="d" onclick="vol('up')">Vol+</button><button class="d" onclick="vol('down')">Vol-</button>
-   <button class="d" onclick="pinch(1)">Zoom+</button><button class="d" onclick="pinch(0)">Zoom-</button>
-   <button class="d" onclick="api('wake')">Wake</button><button class="d" onclick="k('lock')">Lock</button><button class="d" onclick="k('power')">Power menu</button>
+<header>
+ <h1>&#128241; Remote Shield</h1>
+ <span class="chip" id="cModel">-</span>
+ <span class="chip">&#128267; <b id="cBat">-</b></span>
+ <span class="chip">&#128190; <b id="cFree">-</b></span>
+ <span class="chip">Shield <b id="cSh">-</b></span>
+ <span class="chip">Access <b id="cAcc">-</b></span>
+ <span class="chip"><b id="fps">0 fps</b></span>
+ <span class="sp"></span>
+ <button class="g" id="shOn" onclick="sh(1)">&#128274; Shield ON</button>
+ <button class="r" onclick="sh(0)">Shield OFF</button>
+</header>
+<main>
+ <div id="stage"><div id="frame"><canvas id="scr"></canvas></div></div>
+ <div id="side">
+  <div id="tabs">
+   <button class="act" data-t="ctl">Control</button>
+   <button data-t="apps">Apps</button>
+   <button data-t="nt">Alerts<span class="badge" id="nb" style="display:none">0</span></button>
+   <button data-t="fl">Files</button>
+   <button data-t="set">Settings</button>
   </div>
-  <div class="box"><h4>Touch protection</h4>
-   <button class="g" onclick="sh(1)">Shield ON</button><button class="r" onclick="sh(0)">Shield OFF</button>
-   <div id="st"></div>
+
+  <div class="pane act" id="p-ctl">
+   <h4>Navigate</h4>
+   <div class="grid">
+    <button onclick="k('back')">&#9664; Back</button><button onclick="k('home')">&#9679; Home</button><button onclick="k('recents')">&#9632; Recent</button><button onclick="k('notifications')">&#128276; Notif</button>
+    <button class="d" onclick="vol('up')">Vol +</button><button class="d" onclick="vol('down')">Vol -</button><button class="d" onclick="pinch(1)">Zoom +</button><button class="d" onclick="pinch(0)">Zoom -</button>
+    <button class="d" onclick="api('wake')">Wake</button><button class="d" onclick="k('lock')">Lock</button><button class="d" onclick="k('power')">Power</button><button class="d" onclick="k('enter')">Enter</button>
+   </div>
+   <h4>Type / paste to phone</h4>
+   <div class="row"><input type="text" id="txt" placeholder="Text..." onkeydown="if(event.key=='Enter')sendText()"><button onclick="sendText()">Type</button><button class="d" onclick="pasteText()">Paste</button><button class="d" onclick="api('backspace')">&#9003;</button></div>
+   <label class="sl"><input type="checkbox" id="kb" checked> Capture my keyboard (type directly on the screen)</label>
+   <h4>Screen</h4>
+   <div class="grid2"><button onclick="shot()">&#128247; Screenshot</button><button id="recb" onclick="toggleRec()">&#9210; Record</button></div>
   </div>
-  <div class="box"><h4>Keyboard / clipboard</h4>
-   <label><input type="checkbox" id="kb" checked> capture my keyboard</label><br>
-   <input id="txt" placeholder="Text to type / paste" style="width:60%">
-   <button onclick="sendText()">Type</button><button onclick="pasteText()">Paste</button><button class="d" onclick="api('backspace')">&#9003;</button><button class="d" onclick="k('enter')">Enter</button>
+
+  <div class="pane" id="p-apps">
+   <input type="text" id="appsearch" placeholder="Search apps... (Enter = open first)" autocomplete="off" oninput="renderApps()" onkeydown="appKey(event)">
+   <div class="mut" id="appcount" style="margin-top:6px"></div>
+   <div id="applist"></div>
   </div>
-  <div class="box"><h4>Screen</h4>
-   <button onclick="shot()">Screenshot</button><button id="recb" onclick="toggleRec()">Record</button><br>
-   Size <select id="qw" onchange="qual()"><option>360</option><option selected>540</option><option>720</option></select>
-   Quality <input id="qq" type="range" min="30" max="90" value="60" onchange="qual()" style="width:80px">
-   FPS <select id="qf" onchange="qual()"><option>5</option><option selected>10</option><option>15</option><option>20</option></select>
+
+  <div class="pane" id="p-nt">
+   <div class="mut" id="ntinfo"></div>
+   <div id="nl"></div>
   </div>
-  <div class="box"><h4>Apps</h4><select id="apps" style="width:90%" onchange="launch(this.value)"><option value="">Open app...</option></select></div>
-  <div class="box"><h4>Upload to phone (Downloads/RemoteShield)</h4><input type="file" id="up" multiple onchange="upload(this.files)"><div id="upst"></div></div>
-  <div class="box"><h4>Notifications / OTP</h4><div id="nl"></div></div>
-  <div class="box"><button class="r" onclick="api('kick')">Disconnect all browsers</button></div>
+
+  <div class="pane" id="p-fl">
+   <h4>Upload to phone (Downloads/RemoteShield)</h4>
+   <div id="drop" onclick="$('up').click()">Drop files here or click to choose</div>
+   <input type="file" id="up" multiple style="display:none" onchange="upload(this.files)">
+   <div id="upst" class="mut" style="margin-top:8px"></div>
+  </div>
+
+  <div class="pane" id="p-set">
+   <h4>Stream quality</h4>
+   <label class="sl">Size <select id="qw" onchange="qual()"><option>384</option><option selected>576</option><option>720</option></select></label>
+   <label class="sl">Quality <input type="range" id="qq" min="30" max="90" value="55" onchange="qual()"></label>
+   <label class="sl">FPS <select id="qf" onchange="qual()"><option>8</option><option selected>12</option><option>15</option><option>20</option><option>30</option></select></label>
+   <div class="mut">Slow? Use Size 384 and Quality ~45. A cable (USB tethering / adb) is fastest.</div>
+   <h4>Security</h4>
+   <button class="r" onclick="api('kick')">Disconnect all browsers</button>
+  </div>
  </div>
+</main>
 </div>
 
 <script>
-let T=null,seq=-1,rec=null,chunks=[];
+let T=null,seq=-1,rec=null,chunks=[],fc=0,APPS=[],sel=0,shown=[];
 const $=id=>document.getElementById(id),cv=$('scr'),cx=cv.getContext('2d'),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+setInterval(()=>{$('fps').textContent=fc+' fps';fc=0},1000);
 function api(p){return fetch('/api/'+p+(p.includes('?')?'&':'?')+'t='+T)}
 function k(n){api('key?k='+n)}function vol(d){api('vol?d='+d)}function pinch(i){api('pinch?in='+i)}
 function sh(o){api('shield?on='+o).then(()=>setTimeout(info,300))}
 function sendText(){const s=$('txt').value;if(s){api('text?s='+encodeURIComponent(s));$('txt').value=''}}
 function pasteText(){const s=$('txt').value;if(s){api('clip?s='+encodeURIComponent(s)).then(()=>api('paste'));$('txt').value=''}}
 function qual(){api('quality?w='+$('qw').value+'&q='+$('qq').value+'&fps='+$('qf').value)}
-function launch(p){if(p)api('launch?p='+encodeURIComponent(p));$('apps').selectedIndex=0}
 function dl(b,n){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click()}
 function shot(){cv.toBlob(b=>dl(b,'screenshot-'+Date.now()+'.png'))}
 function toggleRec(){
- if(rec){rec.stop();rec=null;$('recb').textContent='Record';$('recb').className='';return}
+ if(rec){rec.stop();rec=null;$('recb').innerHTML='&#9210; Record';$('recb').className='';return}
  chunks=[];rec=new MediaRecorder(cv.captureStream(15),{mimeType:'video/webm'});
  rec.ondataavailable=e=>chunks.push(e.data);
  rec.onstop=()=>dl(new Blob(chunks,{type:'video/webm'}),'screen-'+Date.now()+'.webm');
- rec.start();$('recb').textContent='Stop rec';$('recb').className='r'}
+ rec.start();$('recb').innerHTML='&#9632; Stop rec';$('recb').className='r'}
+
+/* tabs */
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('act',x==b));
+ document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('act',p.id=='p-'+b.dataset.t));
+ if(b.dataset.t=='apps'){setTimeout(()=>$('appsearch').focus(),50)}});
+
+/* apps + search */
+const COLORS=['#ef4444','#f97316','#eab308','#22c55e','#14b8a6','#3b82f6','#8b5cf6','#ec4899'];
+function col(s){let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return COLORS[h%COLORS.length]}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+async function loadApps(){try{APPS=await (await api('apps')).json();renderApps()}catch(e){}}
+function renderApps(){
+ const q=$('appsearch').value.trim().toLowerCase();
+ shown=APPS.filter(a=>!q||a.n.toLowerCase().includes(q)||a.p.toLowerCase().includes(q));
+ shown.sort((a,b)=>{if(!q)return 0;const sa=a.n.toLowerCase().startsWith(q)?0:1,sb=b.n.toLowerCase().startsWith(q)?0:1;return sa-sb});
+ sel=0;
+ $('appcount').textContent=shown.length+' of '+APPS.length+' apps';
+ $('applist').innerHTML=shown.slice(0,120).map((a,i)=>'<div class="app'+(i==0&&q?' sel':'')+'" data-i="'+i+'" onclick="openApp('+i+')"><i style="background:'+col(a.p)+'">'+esc(a.n.charAt(0).toUpperCase())+'</i><div>'+esc(a.n)+'<small>'+esc(a.p)+'</small></div></div>').join('')}
+function openApp(i){const a=shown[i];if(!a)return;api('launch?p='+encodeURIComponent(a.p));$('appsearch').select()}
+function appKey(e){
+ const items=document.querySelectorAll('#applist .app');
+ if(e.key=='Enter'){openApp(sel);e.preventDefault()}
+ else if(e.key=='ArrowDown'||e.key=='ArrowUp'){
+  sel=Math.max(0,Math.min(items.length-1,sel+(e.key=='ArrowDown'?1:-1)));
+  items.forEach((x,i)=>x.classList.toggle('sel',i==sel));items[sel]&&items[sel].scrollIntoView({block:'nearest'});e.preventDefault()}}
+
+/* upload */
 async function upload(files){
  for(const f of files){const fd=new FormData();fd.append('file',f,f.name);
   $('upst').textContent='Uploading '+f.name+'...';
-  try{const r=await fetch('/api/upload?t='+T,{method:'POST',body:fd});$('upst').textContent=await r.text()}catch(e){$('upst').textContent='Failed'}}
+  try{const r=await fetch('/api/upload?t='+T,{method:'POST',body:fd});$('upst').textContent=await r.text()}catch(e){$('upst').textContent='Failed: '+f.name}}
  $('up').value=''}
+const dz=$('drop');
+['dragenter','dragover'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('hot')}));
+['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('hot')}));
+dz.addEventListener('drop',e=>upload(e.dataTransfer.files));
 
+/* login / status */
 async function login(pin){
  const r=await fetch('/api/login?pin='+encodeURIComponent(pin));
  if(!r.ok){$('msg').textContent=await r.text();return}
  T=await r.text();$('login').style.display='none';$('app').style.display='flex';
  loop();info();loadApps();setInterval(info,3000);setInterval(notifs,3000);notifs()}
 function logout(){T=null;$('app').style.display='none';$('login').style.display='block';$('msg').textContent='Disconnected'}
+function setOnOff(id,v){const e=$(id);e.textContent=v?'ON':'OFF';e.className=v?'on':'off'}
 async function info(){try{const r=await api('info');if(r.status==403)return;const j=await r.json();
- $('st').textContent='Shield: '+(j.shield?'ON':'OFF')+' | Accessibility: '+(j.acc?'ON':'OFF')+' | Notif access: '+(j.notif?'ON':'OFF')+' | '+j.model+' | Battery '+j.bat+'%'+(j.chg?' (charging)':'')+' | Free '+j.free+' GB'}catch(e){}}
-async function loadApps(){try{const a=await (await api('apps')).json();const s=$('apps');a.forEach(x=>{const o=document.createElement('option');o.value=x.p;o.textContent=x.n;s.appendChild(o)})}catch(e){}}
-function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+ $('cModel').textContent=j.model;$('cBat').textContent=j.bat+'%'+(j.chg?' \u26A1':'');$('cFree').textContent=j.free+' GB';
+ setOnOff('cSh',j.shield);setOnOff('cAcc',j.acc);window._notifOn=j.notif}catch(e){}}
 async function notifs(){try{const r=await api('notifs');if(r.status==403){logout();return}const a=await r.json();
+ const nb=$('nb');nb.style.display=a.length?'inline':'none';nb.textContent=a.length;
+ $('ntinfo').textContent=window._notifOn?'':'Turn on "Notification access" in the phone app to see notifications and OTP codes here.';
  $('nl').innerHTML=a.length?a.map(n=>{
   const codes=(n.t+' '+n.x).match(/\b\d{4,8}\b/g)||[];
-  return '<div class="n"><b>'+esc(n.t)+'</b> '+esc(n.x)+codes.map(c=>'<span class="otp" onclick="useOtp(\''+c+'\')">'+c+'</span>').join('')+'</div>'}).join(''):'<i>none yet (enable Notification access on phone)</i>'}catch(e){}}
+  return '<div class="n"><b>'+esc(n.t)+'</b>'+esc(n.x)+'<div>'+codes.map(c=>'<span class="otp" title="type into phone" onclick="useOtp(\''+c+'\')">'+c+'</span>').join('')+'</div></div>'}).join(''):'<div class="mut">No notifications yet.</div>'}catch(e){}}
 function useOtp(c){try{navigator.clipboard.writeText(c)}catch(e){}api('text?s='+c)}
 
+/* screen loop */
 async function loop(){
  while(T){try{const r=await api('frame?s='+seq);
   if(r.status==200){seq=+r.headers.get('X-Seq');const b=await createImageBitmap(await r.blob());
    if(cv.width!=b.width||cv.height!=b.height){cv.width=b.width;cv.height=b.height}
-   cx.drawImage(b,0,0)}
+   cx.drawImage(b,0,0);fc++}
   else if(r.status==403){logout()}
   else if(r.status!=204)await sleep(200)}
  catch(e){await sleep(500)}}}
 
+/* pointer, wheel, keyboard */
 let d=null,lw=0;
 function pos(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]}
 cv.addEventListener('pointerdown',e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);d={p:pos(e),t:Date.now()}});

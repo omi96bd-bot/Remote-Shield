@@ -45,6 +45,7 @@ class RemoteServer(private val svc: RemoteService, port: Int) : NanoHTTPD(port) 
                 fails = 0
                 val t = UUID.randomUUID().toString()
                 synchronized(tokens) { tokens.add(t) }
+                svc.seen()
                 svc.loginNotice(ip)
                 text(Status.OK, t)
             } else {
@@ -56,6 +57,7 @@ class RemoteServer(private val svc: RemoteService, port: Int) : NanoHTTPD(port) 
         val t = p["t"]
         if (t == null || !synchronized(tokens) { tokens.contains(t) }) return text(Status.FORBIDDEN, "No auth")
 
+        svc.seen()
         val acc = ControlAccessibilityService.instance
         val w = svc.screenW.toFloat()
         val h = svc.screenH.toFloat()
@@ -73,7 +75,7 @@ class RemoteServer(private val svc: RemoteService, port: Int) : NanoHTTPD(port) 
             }
             "/api/info" -> {
                 val o = svc.deviceInfo()
-                o.put("shield", svc.shield.active).put("acc", acc != null).put("notif", NotifListener.connected)
+                o.put("shield", svc.shieldWanted).put("acc", acc != null).put("notif", NotifListener.connected)
                 return json(o.toString())
             }
             "/api/apps" -> return json(svc.apps().toString())
@@ -82,9 +84,11 @@ class RemoteServer(private val svc: RemoteService, port: Int) : NanoHTTPD(port) 
             "/api/kick" -> { kickAll(); return text(Status.OK, "ok") }
             "/api/wake" -> { svc.wake(); return text(Status.OK, "ok") }
             "/api/quality" -> {
-                svc.outW = (p["w"]?.toIntOrNull() ?: 540).coerceIn(240, 720)
-                svc.jpegQ = (p["q"]?.toIntOrNull() ?: 60).coerceIn(20, 95)
-                svc.minGap = 1000L / (p["fps"]?.toIntOrNull() ?: 10).coerceIn(2, 30)
+                svc.setQuality(
+                    p["w"]?.toIntOrNull() ?: 576,
+                    p["q"]?.toIntOrNull() ?: 55,
+                    p["fps"]?.toIntOrNull() ?: 12
+                )
                 return text(Status.OK, "ok")
             }
             "/api/vol" -> {

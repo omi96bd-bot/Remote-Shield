@@ -5,6 +5,8 @@ import android.accessibilityservice.GestureDescription
 import android.content.Intent
 import android.graphics.Path
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -12,6 +14,18 @@ import android.view.accessibility.AccessibilityNodeInfo
 class ControlAccessibilityService : AccessibilityService() {
     companion object {
         @Volatile var instance: ControlAccessibilityService? = null
+    }
+
+    private val h = Handler(Looper.getMainLooper())
+
+    private fun dispatch(g: GestureDescription, dur: Long) {
+        val sh = TouchShield.current
+        if (sh != null && sh.active) {
+            sh.pass(dur)
+            h.postDelayed({ dispatchGesture(g, null, null) }, 70)
+        } else {
+            dispatchGesture(g, null, null)
+        }
     }
 
     override fun onServiceConnected() { instance = this }
@@ -28,7 +42,7 @@ class ControlAccessibilityService : AccessibilityService() {
         val g = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, dur.coerceAtLeast(1)))
             .build()
-        dispatchGesture(g, null, null)
+        dispatch(g, dur)
     }
 
     fun pinch(w: Float, h: Float, zoomIn: Boolean) {
@@ -42,7 +56,7 @@ class ControlAccessibilityService : AccessibilityService() {
             .addStroke(GestureDescription.StrokeDescription(p1, 0, 400))
             .addStroke(GestureDescription.StrokeDescription(p2, 0, 400))
             .build()
-        dispatchGesture(g, null, null)
+        dispatch(g, 400)
     }
 
     fun key(k: String) {

@@ -40,12 +40,12 @@ class TgBot(private val svc: RemoteService, private val token: String, private v
                     val m = u.optJSONObject("message") ?: continue
                     if (m.getJSONObject("chat").getLong("id").toString() != chat) continue
                     when (m.optString("text").trim().lowercase().substringBefore("@")) {
-                        "/shield_on" -> { svc.setShield(true); say("Shield ON") }
+                        "/shield_on" -> { svc.setShield(true); say("Shield ON (active while a browser is connected)") }
                         "/shield_off" -> { svc.setShield(false); say("Shield OFF") }
                         "/kick" -> { svc.kickAll(); say("All browsers disconnected") }
                         "/status" -> {
                             val d = svc.deviceInfo()
-                            say("Shield: ${if (svc.shield.active) "ON" else "OFF"}\nBattery: ${d.optInt("bat")}%\nFree: ${d.optDouble("free")} GB\nAccessibility: ${ControlAccessibilityService.instance != null}")
+                            say("Shield: ${if (svc.shieldWanted) "ON" else "OFF"} (active now: ${svc.shield.active})\nBrowser connected: ${svc.browserConnected}\nBattery: ${d.optInt("bat")}%\nFree: ${d.optDouble("free")} GB\nAccessibility: ${ControlAccessibilityService.instance != null}")
                         }
                     }
                 }
