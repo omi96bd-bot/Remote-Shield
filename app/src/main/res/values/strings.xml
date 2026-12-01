@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Remote Shield</string>
+    <string name="acc_desc">Lets the browser remote control tap, swipe and press Back/Home on this phone.</string>
+</resources>
